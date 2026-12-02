@@ -117,16 +117,47 @@ def design_plate(conditions: list[dict], plate_format: int = 96, exclude_edges: 
         raise ToolError(f"{need} wells requested but only {len(usable)} usable "
                         f"({plate_format}-well, edges {'excluded' if exclude_edges else 'included'})")
 
-    labels = [n for n, k in zip(names, reps) for _ in range(k)]
-    if randomise:
-        random.Random(seed).shuffle(labels)
-    design = PlateDesign(plate_format)
-    for (r, c), label in zip(usable, labels):
-        design.wells[_well(r, c)] = label
+    base = [n for n, k in zip(names, reps) for _ in range(k)]
+    # Randomised layouts are redrawn (deterministically: seed, seed+1, ...) until no
+    # condition sits in a single row or column, so position cannot mimic an effect.
+    for attempt in range(100 if randomise else 1):
+        labels = list(base)
+        if randomise:
+            random.Random(seed + attempt).shuffle(labels)
+        design = PlateDesign(plate_format)
+        for (r, c), label in zip(usable, labels):
+            design.wells[_well(r, c)] = label
+        if not randomise or not spatial_problems(design):
+            break
     if exclude_edges:
         design.excluded = [_well(r, c) for r in range(n_rows) for c in range(n_cols)
                            if (r, c) not in set(usable)]
     return design
+
+
+def _parse_well(well: str, plate_format: int):
+    """('B', 3) -> (1, 2) zero-based, or None if the well is not on this plate."""
+    n_rows, n_cols = PLATES[plate_format]
+    if not isinstance(well, str) or len(well) < 2 or not well[1:].isdigit():
+        return None
+    r, c = ROWS.find(well[0].upper()), int(well[1:]) - 1
+    return (r, c) if 0 <= r < n_rows and 0 <= c < n_cols else None
+
+
+def spatial_problems(design: PlateDesign) -> list[str]:
+    """Conditions with >= 3 wells must span >= 2 rows and >= 2 columns.
+    A condition confined to one row or column is confounded with plate position
+    (edge evaporation, dispense order, read order)."""
+    where: dict[str, list] = {}
+    for w, cond in design.wells.items():
+        rc = _parse_well(w, design.plate_format)
+        if rc:
+            where.setdefault(cond, []).append(rc)
+    out = []
+    for cond, pos in sorted(where.items()):
+        if len(pos) >= 3 and (len({r for r, _ in pos}) < 2 or len({c for _, c in pos}) < 2):
+            out.append(f"'{cond}' sits in a single row or column; position is confounded with treatment")
+    return out
 
 
 def write_plate_map(design: PlateDesign, path: Path) -> Path:
@@ -144,8 +175,36 @@ def write_plate_map(design: PlateDesign, path: Path) -> Path:
 
 def check_design(design: PlateDesign, positive_control: str, negative_control: str,
                  min_control_replicates: int = 3) -> list[str]:
-    """Rules a reviewer would apply before a plate is run. Empty list = OK."""
+    """Rules a reviewer would apply before a plate is run. Empty list = OK.
+
+    - both controls present with >= min_control_replicates wells (for Z'/SSMD), and distinct
+    - every condition replicated
+    - every well exists on this plate format, is used once and is not an excluded (edge) well
+    - no condition confined to one row or column (spatial_problems)
+    - when edges are in use, the controls are not all on the edge
+    """
     problems = []
+    if positive_control == negative_control:
+        problems.append("positive and negative control are the same condition")
+    if design.plate_format not in PLATES:
+        return problems + [f"unknown plate format {design.plate_format}"]
+    bad = [w for w in design.wells if _parse_well(w, design.plate_format) is None]
+    if bad:
+        problems.append(f"wells not on a {design.plate_format}-well plate: {', '.join(sorted(bad))}")
+    norm = [w.upper() for w in design.wells]
+    dup = sorted({w for w in norm if norm.count(w) > 1})
+    if dup:
+        problems.append(f"wells used more than once: {', '.join(dup)}")
+    on_excluded = sorted(set(design.wells) & set(design.excluded))
+    if on_excluded:
+        problems.append(f"excluded wells were assigned a condition: {', '.join(on_excluded)}")
+    problems += spatial_problems(design)
+    n_rows, n_cols = PLATES[design.plate_format]
+    for ctrl in (positive_control, negative_control):
+        pos = [_parse_well(w, design.plate_format) for w, c in design.wells.items() if c == ctrl]
+        pos = [p for p in pos if p]
+        if pos and all(r in (0, n_rows - 1) or c in (0, n_cols - 1) for r, c in pos):
+            problems.append(f"control '{ctrl}' is only on edge wells (evaporation bias on Z'/SSMD)")
     counts = design.counts()
     for ctrl in (positive_control, negative_control):
         if counts.get(ctrl, 0) < min_control_replicates:

@@ -47,6 +47,27 @@ def test_design_rules():
         design_plate([{"name": "A", "replicates": 2}, {"name": "A", "replicates": 2}])
 
 
+def test_design_rules_catch_layout_faults():
+    from labagent.tools import PlateDesign
+    ok = design_plate([{"name": n, "replicates": 6} for n in ("POS", "NEG", "DRUG")], seed=3)
+    assert check_design(ok, "POS", "NEG") == [], check_design(ok, "POS", "NEG")
+    blocked = design_plate([{"name": n, "replicates": 4} for n in ("POS", "NEG")], randomise=False)
+    assert any("single row or column" in p for p in check_design(blocked, "POS", "NEG"))
+    hand = PlateDesign(96, wells={"A01": "POS", "A12": "POS", "H01": "POS", "Z99": "NEG",
+                                  "B02": "NEG", "C03": "NEG", "D05": "NEG"}, excluded=["A01"])
+    problems = " | ".join(check_design(hand, "POS", "NEG"))
+    for expected in ("not on a 96-well plate: Z99", "excluded wells were assigned", "only on edge wells"):
+        assert expected in problems, (expected, problems)
+    assert any("same condition" in p for p in check_design(ok, "POS", "POS"))
+
+
+def test_randomised_designs_always_pass_spatial_rules():
+    from labagent.tools import spatial_problems
+    for seed in range(50):
+        d = design_plate([{"name": n, "replicates": 3} for n in "ABCDEFGH"], seed=seed)
+        assert spatial_problems(d) == [], (seed, spatial_problems(d))
+
+
 def test_plate_map_csv_matches_automation_format(tmp_path):
     d = design_plate([{"name": "WT_DMSO", "replicates": 3}], 96)
     rows = list(csv.reader(open(write_plate_map(d, tmp_path / "pm.csv"))))

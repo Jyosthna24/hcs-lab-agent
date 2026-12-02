@@ -26,7 +26,7 @@ It builds on my [hcs-lab-automation](https://github.com/Jyosthna24/hcs-lab-autom
 |---|---|---|
 | **QC reviewer** | `get_qc_history`, `get_failed_wells`, `list_readouts` | Status (ok / warning / action needed), findings quoting the numbers, a recommendation |
 | **Planner** | `get_condition_results`, `get_qc_history`, `list_readouts` | Objective, conditions with replicates and a data-grounded rationale for each, controls |
-| **Plate designer** | `design_and_check` (layout + design rules) | A plate map that passes the rules: controls ≥ 3 replicates, no unreplicated conditions, edges excluded, randomised positions |
+| **Plate designer** | `design_and_check` (layout + design rules) | A plate map that passes deterministic rules: controls ≥ 3 replicates and distinct, no unreplicated conditions, every well real and used once, no condition confined to one row or column, controls not only on edge wells, edges excluded, randomised positions |
 | **Orchestrator** | runs the three in order | Passes each agent's structured output to the next; writes the plan, plate map, report and full trace |
 
 **Design choices**
