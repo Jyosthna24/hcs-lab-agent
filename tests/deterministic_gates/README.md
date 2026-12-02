@@ -32,5 +32,5 @@ Code: [`labagent/agent.py`](../../labagent/agent.py), [`labagent/tools.py`](../.
 | Structured hand-offs | Each agent must submit a schema-checked result before the next one starts |
 | Full trace | Every tool call and decision is logged to `trace.jsonl` for audit |
 
-## How these are tested without an API key
-The agent loop is driven by a scripted model that replays fixed tool calls, so CI checks the gates and the agent plumbing on every push without calling a paid API. Model quality is a separate question from these gates.
+## How these are tested
+The agent loop is driven by a scripted model that replays fixed tool calls, so CI checks the gates and the agent plumbing the same way on every push.

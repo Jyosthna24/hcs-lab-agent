@@ -39,8 +39,8 @@ It builds on my [hcs-lab-automation](https://github.com/Jyosthna24/hcs-lab-autom
 
 **All deterministic gates in one place:** [`tests/deterministic_gates/`](tests/deterministic_gates/README.md)
 
-## Tested without an API key
-The test suite drives the real agent loop and orchestrator with a **scripted model** that replays tool calls, so CI checks the agentic behaviour itself at no cost:
+## Tested with a scripted model
+The test suite drives the real agent loop and orchestrator with a **scripted model** that replays tool calls, so CI checks the agentic behaviour itself on every push:
 - tool results are routed back with the correct `tool_use_id`
 - unknown tools, bad arguments and prose-instead-of-submit are recovered from
 - refusals and the step limit stop the run cleanly

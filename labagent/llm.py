@@ -1,5 +1,5 @@
 """Model clients. `ClaudeLLM` calls the Anthropic Messages API; `ScriptedLLM` replays
-canned responses so the agent logic is testable with no API key and no cost.
+canned responses so the agent logic is testable deterministically.
 
 Both return objects with `.content` (blocks with .type/.text/.id/.name/.input)
 and `.stop_reason`, the shape of an Anthropic `Message`.
