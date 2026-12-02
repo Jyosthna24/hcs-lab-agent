@@ -37,6 +37,8 @@ It builds on my [hcs-lab-automation](https://github.com/Jyosthna24/hcs-lab-autom
 - **Safe defaults.** A step limit per agent, handling of refusals and truncation, read-only database access, and a human review of the proposal before anything is run.
 - **Model:** Claude Opus 5.5 through the official Anthropic SDK, with adaptive thinking, an adjustable effort level and server-side refusal fallback. The model client sits behind a small interface, so each agent can use a different model or effort level.
 
+**All deterministic gates in one place:** [`tests/deterministic_gates/`](tests/deterministic_gates/README.md)
+
 ## Tested without an API key
 The test suite drives the real agent loop and orchestrator with a **scripted model** that replays tool calls, so CI checks the agentic behaviour itself at no cost:
 - tool results are routed back with the correct `tool_use_id`
